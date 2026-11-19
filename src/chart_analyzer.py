@@ -34,7 +34,7 @@ class ChartAnalyzer:
                 
             message = self.anthropic.messages.create(
                 model=Settings.ANTHROPIC_SONNET_MODEL,
-                max_tokens=1000,
+                max_tokens=2048,
                 system=character_description,
                 messages=[
                     {
@@ -70,7 +70,7 @@ class ChartAnalyzer:
 
             response = self.anthropic.messages.parse(
                 model=Settings.ANTHROPIC_SONNET_MODEL,
-                max_tokens=1024,
+                max_tokens=2048,
                 system=character_description,
                 messages=[
                     {
