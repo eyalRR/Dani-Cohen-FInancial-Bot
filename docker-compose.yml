@@ -1,0 +1,15 @@
+services:
+  financial-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dani-cohen-financial-bot:latest
+    container_name: dani-cohen-financial-bot
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Jerusalem
+      DISABLE_AUTO_UPDATE: "true"
+      MPLBACKEND: Agg
+    mem_limit: 700m
+    restart: "no"
