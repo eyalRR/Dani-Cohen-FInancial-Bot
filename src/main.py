@@ -1,9 +1,11 @@
 # main.py
+import argparse
 import asyncio
 import logging
 from datetime import datetime
 import os
 import subprocess
+import sys
 import random
 from config import Settings
 from market_analysis import MarketAnalysis
@@ -22,6 +24,10 @@ logger = logging.getLogger(__name__)
 
 def update_requirements():
     """Update all packages from requirements.txt on the 1st of each month."""
+    if os.getenv("DISABLE_AUTO_UPDATE", "").lower() in ("1", "true", "yes"):
+        logger.info("Skipping runtime pip update (DISABLE_AUTO_UPDATE is enabled).")
+        return
+
     if datetime.now().day == 1:
         print("Updating libraries from requirements.txt...")
         try:
@@ -30,6 +36,39 @@ def update_requirements():
             print("Libraries updated successfully.")
         except subprocess.CalledProcessError as e:
             print(f"Failed to update libraries: {e}")
+
+
+def check_environment(require_env: bool = True) -> int:
+    """Validate runtime imports and environment configuration without side effects."""
+    required_vars = [
+        "TELEGRAM_BOT_TOKEN",
+        "CHANNEL_ID_PRIVATE",
+        "ANTHROPIC_API_KEY",
+    ]
+    optional_vars = [
+        "TELEGRAM_CHAT_ID",
+        "CHANNEL_ID_PUBLIC",
+        "REPLICATE_API_TOKEN",
+        "INSTAGRAM_USERNAME",
+        "INSTAGRAM_PASSWORD",
+    ]
+
+    missing_required = [name for name in required_vars if not getattr(Settings, name, None)]
+    missing_optional = [name for name in optional_vars if not getattr(Settings, name, None)]
+
+    logger.info("Runtime imports OK (TZ=%s)", os.getenv("TZ", "system default"))
+    if missing_optional:
+        logger.info("Optional env vars not set: %s", ", ".join(missing_optional))
+
+    if missing_required:
+        msg = f"Missing required env vars: {', '.join(missing_required)}"
+        if require_env:
+            logger.error(msg)
+            return 1
+        logger.warning(msg)
+    else:
+        logger.info("All required env vars are configured.")
+    return 0
 
 async def run_macro_analysis(macro_analyzer, telegram):
     """Run monthly macro-economic analysis."""
@@ -133,8 +172,30 @@ async def main():
     #     await run_motivation_post(instagram)
 
 
+def parse_args():
+    """Parse CLI arguments for the bot entrypoint."""
+    parser = argparse.ArgumentParser(description="Dani Cohen Financial Bot")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify imports and required environment variables, then exit.",
+    )
+    parser.add_argument(
+        "--check-imports",
+        action="store_true",
+        help="Verify imports only (without failing on missing .env), then exit.",
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    # Run updates every 1st of month
+    args = parse_args()
+    if args.check_imports:
+        sys.exit(check_environment(require_env=False))
+    if args.check:
+        sys.exit(check_environment(require_env=True))
+
+    # Run updates every 1st of month (unless disabled via DISABLE_AUTO_UPDATE)
     update_requirements()
     try:
         asyncio.run(main())
