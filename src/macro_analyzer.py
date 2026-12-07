@@ -14,7 +14,7 @@ class MacroAnalyzer:
         """Get macro economic analysis using Claude web search with date filtering."""
         try:
             response = self.anthropic.messages.create(
-                model="claude-sonnet-4-5",
+                model="claude-sonnet-5-5",
                 max_tokens=1024,
                 system=system_prompt,
                 messages=[{"role": "user", "content": user_prompt}],
@@ -44,9 +44,8 @@ class MacroAnalyzer:
         """Fix Hebrew text formatting using Claude."""
         try:
             message = self.anthropic.messages.create(
-                model="claude-haiku-4-5",
+                model="claude-haiku-5-5",
                 max_tokens=1024,
-                temperature=0,
                 system=character_description,
                 messages=[{"role": "user", "content": self._create_hebrew_prompt(text)}]
             )
