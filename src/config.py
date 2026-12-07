@@ -15,6 +15,10 @@ class Settings:
     ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY')
     REPLICATE_API_TOKEN = os.getenv('REPLICATE_API_TOKEN')
 
+    # Anthropic Model Selection (update here when Anthropic retires a model)
+    ANTHROPIC_SONNET_MODEL = os.getenv('ANTHROPIC_SONNET_MODEL', 'claude-sonnet-5-5')
+    ANTHROPIC_HAIKU_MODEL = os.getenv('ANTHROPIC_HAIKU_MODEL', 'claude-haiku-5-5')
+
     # Instagram Configuration
     INSTAGRAM_USERNAME = os.getenv('INSTAGRAM_USERNAME')
     INSTAGRAM_PASSWORD = os.getenv('INSTAGRAM_PASSWORD')
