@@ -19,6 +19,10 @@ class Settings:
     ANTHROPIC_SONNET_MODEL = os.getenv('ANTHROPIC_SONNET_MODEL', 'claude-sonnet-5-5')
     ANTHROPIC_HAIKU_MODEL = os.getenv('ANTHROPIC_HAIKU_MODEL', 'claude-haiku-5-5')
 
+    # Where run_history.log and analysis_history.csv are written.
+    # Defaults to src/ for local runs; in Docker this is mounted to a persistent volume.
+    OUTPUT_DIR = os.getenv('OUTPUT_DIR', os.path.dirname(os.path.abspath(__file__)))
+
     # Instagram Configuration
     INSTAGRAM_USERNAME = os.getenv('INSTAGRAM_USERNAME')
     INSTAGRAM_PASSWORD = os.getenv('INSTAGRAM_PASSWORD')

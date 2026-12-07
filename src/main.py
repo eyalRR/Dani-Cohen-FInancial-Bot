@@ -1,11 +1,12 @@
 # main.py
 import argparse
+import csv
 import asyncio
 import logging
 from datetime import datetime
 import os
-import subprocess
 import sys
+import subprocess
 import random
 from config import Settings
 from market_analysis import MarketAnalysis
@@ -17,6 +18,8 @@ from characters_and_prompts import *
 
 # Set up logging
 logging.basicConfig(
+    filename=os.path.join(Settings.OUTPUT_DIR, 'run_history.log'),
+    filemode='a',   #File mode: 'a' for append (default), 'w' for overwrite
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
@@ -69,6 +72,35 @@ def check_environment(require_env: bool = True) -> int:
     else:
         logger.info("All required env vars are configured.")
     return 0
+
+def save_analysis_to_csv(analysis, name):
+    """Save structured analysis results to a CSV file."""
+    csv_file = os.path.join(Settings.OUTPUT_DIR, "analysis_history.csv")
+    file_exists = os.path.isfile(csv_file)
+    
+    try:
+        # utf-8-sig encoding insure excel can read hebrew csv instead of showing gibrish 
+        with open(csv_file, mode='a', newline='', encoding='utf-8-sig') as f:
+            writer = csv.writer(f)
+            # Write header if file is new
+            if not file_exists:
+                writer.writerow([
+                    "Date", "Future Name", "Entry Price", "Target Price", 
+                    "Stop Loss", "Trade Direction", "Analysis Summary"
+                ])
+            
+            writer.writerow([
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                analysis.future_name,
+                analysis.entry_price,
+                analysis.target_price,
+                analysis.stop_loss,
+                analysis.trade_direction,
+                analysis.analysis_summary.replace('\n', '\\n')
+            ])
+        logger.info(f"Analysis for {name} saved to {csv_file}")
+    except Exception as e:
+        logger.error(f"Failed to save analysis to CSV for {name}: {e}")
 
 async def run_macro_analysis(macro_analyzer, telegram):
     """Run monthly macro-economic analysis."""
@@ -130,6 +162,10 @@ async def run_technical_analysis(market, chart_analyzer, telegram):
         
         if analysis_structured:
             print(f"\n[Analysis Result]:\n{analysis_structured}")
+            
+            # Save analysis results to CSV
+            save_analysis_to_csv(analysis_structured, name)
+
             await telegram.send_text(analysis_structured.analysis_summary)
             logger.info(f"Analysis for {name} completed and sent to Telegram")
         else:
