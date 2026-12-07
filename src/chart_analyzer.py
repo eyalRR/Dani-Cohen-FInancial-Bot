@@ -33,7 +33,7 @@ class ChartAnalyzer:
                 return None
                 
             message = self.anthropic.messages.create(
-                model="claude-sonnet-5-5",
+                model=Settings.ANTHROPIC_SONNET_MODEL,
                 max_tokens=1000,
                 system=character_description,
                 messages=[
@@ -69,7 +69,7 @@ class ChartAnalyzer:
                 return None
 
             response = self.anthropic.messages.parse(
-                model="claude-sonnet-5-5",
+                model=Settings.ANTHROPIC_SONNET_MODEL,
                 max_tokens=1024,
                 system=character_description,
                 messages=[

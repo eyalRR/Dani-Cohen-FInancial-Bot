@@ -99,7 +99,7 @@ class InstagramService:
         try:
             theme_context = f" about {theme}" if theme else ""
             message = self.anthropic.messages.create(
-                model="claude-haiku-5-5",
+                model=Settings.ANTHROPIC_HAIKU_MODEL,
                 max_tokens=300,
                 system=instagram_system_prompt,
                 messages=[{
