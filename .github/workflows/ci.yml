@@ -28,7 +28,10 @@ jobs:
           cache-dependency-glob: "src/requirements.txt"
 
       - name: Install dependencies
-        run: uv pip install --system -r src/requirements.txt pytest
+        run: |
+          uv venv --allow-existing
+          uv pip install -r src/requirements.txt pytest
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Bytecode syntax check
         run: python -m compileall -q src tests tools
