@@ -23,7 +23,7 @@ COPY tools/ ./tools/
 
 # Run as non-root user with writable app and matplotlib cache directories
 RUN useradd --create-home --shell /bin/bash botuser \
-    && mkdir -p /tmp/matplotlib \
+    && mkdir -p /tmp/matplotlib /app/output \
     && chown -R botuser:botuser /app /tmp/matplotlib
 
 USER botuser

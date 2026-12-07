@@ -11,5 +11,8 @@ services:
       TZ: Asia/Jerusalem
       DISABLE_AUTO_UPDATE: "true"
       MPLBACKEND: Agg
+      OUTPUT_DIR: /app/output
+    volumes:
+      - ./output:/app/output
     mem_limit: 700m
     restart: "no"

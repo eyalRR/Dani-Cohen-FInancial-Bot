@@ -73,3 +73,7 @@ plans/
 # script output
 run_history.log
 analysis_history.csv
+
+# docker bind-mounted output volume (keep the folder, ignore its contents)
+/output/*
+!/output/.gitkeep

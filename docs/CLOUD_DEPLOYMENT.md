@@ -99,6 +99,27 @@ Create a log directory on the VM so runs are easy to inspect:
 mkdir -p ~/financial_bot/logs
 ```
 
+`docker compose run --rm` removes the container after every run, so anything written only
+inside the container (`run_history.log`, `analysis_history.csv`) would otherwise be lost
+between runs. `docker-compose.yml` bind-mounts `./output` to `/app/output` (`OUTPUT_DIR`) so
+these survive container removal and image rebuilds. Create it once, writable by the
+container's `botuser`:
+
+```bash
+mkdir -p ~/financial_bot/output
+chmod 777 ~/financial_bot/output
+```
+
+(`chmod 777` is the simplest fix for a bind mount, since `botuser`'s UID inside the container
+won't generally match your host user. If you'd rather not open the directory to the whole VM,
+`chown` it to `botuser`'s UID instead — check with `docker compose run --rm financial-bot id -u`.)
+
+Note the two directories serve different purposes: `~/financial_bot/logs/cron.log` captures
+the raw stdout/stderr of each cron invocation (including Docker/Compose errors before Python
+even starts), while `~/financial_bot/output/run_history.log` is the bot's own structured,
+timestamped application log, and `~/financial_bot/output/analysis_history.csv` is the
+persisted analysis history. Keep both.
+
 Open the user crontab:
 
 ```bash

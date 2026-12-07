@@ -5,6 +5,7 @@ import asyncio
 import logging
 from datetime import datetime
 import os
+import sys
 import subprocess
 import random
 from config import Settings
@@ -17,7 +18,7 @@ from characters_and_prompts import *
 
 # Set up logging
 logging.basicConfig(
-    filename='run_history.log',  # Name of the log file
+    filename=os.path.join(Settings.OUTPUT_DIR, 'run_history.log'),
     filemode='a',   #File mode: 'a' for append (default), 'w' for overwrite
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s'
@@ -74,8 +75,7 @@ def check_environment(require_env: bool = True) -> int:
 
 def save_analysis_to_csv(analysis, name):
     """Save structured analysis results to a CSV file."""
-    curr_dir = os.path.dirname(os.path.abspath(__file__))
-    csv_file = curr_dir + "\\analysis_history.csv"
+    csv_file = os.path.join(Settings.OUTPUT_DIR, "analysis_history.csv")
     file_exists = os.path.isfile(csv_file)
     
     try:
