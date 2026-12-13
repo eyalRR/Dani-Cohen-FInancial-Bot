@@ -1,0 +1,3 @@
+[submodule "ai_models"]
+	path = ai_models
+	url = https://github.com/eyalRR/ai-model-registry.git

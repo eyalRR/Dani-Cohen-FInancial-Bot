@@ -11,5 +11,7 @@ services:
       TZ: Asia/Jerusalem
       DISABLE_AUTO_UPDATE: "true"
       MPLBACKEND: Agg
+      MODELS_URL: https://github.com/eyalRR/ai-model-registry/releases/latest/download/models.json
+      MODELS_CACHE: /app/.cache/models.json
     mem_limit: 700m
     restart: "no"

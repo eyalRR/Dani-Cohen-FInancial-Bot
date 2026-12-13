@@ -17,8 +17,9 @@ WORKDIR /app
 COPY src/requirements.txt ./src/requirements.txt
 RUN uv pip install --system --no-cache -r src/requirements.txt
 
-# Copy application source and helper tools
+# Copy application source, shared model registry submodule, and helper tools
 COPY src/ ./src/
+COPY ai_models/ ./ai_models/
 COPY tools/ ./tools/
 
 # Run as non-root user with writable app and matplotlib cache directories
