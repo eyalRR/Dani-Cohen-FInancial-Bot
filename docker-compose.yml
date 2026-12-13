@@ -12,6 +12,8 @@ services:
       DISABLE_AUTO_UPDATE: "true"
       MPLBACKEND: Agg
       OUTPUT_DIR: /app/output
+      MODELS_URL: https://github.com/eyalRR/ai-model-registry/releases/latest/download/models.json
+      MODELS_CACHE: /app/output/models_cache.json
     volumes:
       - ./output:/app/output
     mem_limit: 700m

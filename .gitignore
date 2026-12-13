@@ -60,7 +60,8 @@ Thumbs.db
 *.log
 logs/
 
-# Temporary files
+# Cache & temporary files
+.cache/
 *.tmp
 *.temp
 temp/
