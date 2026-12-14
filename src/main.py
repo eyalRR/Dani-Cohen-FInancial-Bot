@@ -207,14 +207,6 @@ async def run_technical_analysis(market, chart_analyzer, telegram):
                     }
                 )
 
-            with trace_span(
-                "send-telegram-chart",
-                as_type="tool",
-                input={"image_path": image_path},
-            ) as img_span:
-                await telegram.send_image(image_path)
-                img_span.update(output={"sent": True})
-
             prompt = dani_financial_balanced_prompt + f"\nAdded Knowledge:\nLast Price: {last_price:.2f}"
             print(f"\n--- Technical Analysis for {name} ---")
 
@@ -234,6 +226,14 @@ async def run_technical_analysis(market, chart_analyzer, telegram):
                 ) as csv_span:
                     save_analysis_to_csv(analysis_structured, name)
                     csv_span.update(output={"saved": True})
+
+                with trace_span(
+                    "send-telegram-chart",
+                    as_type="tool",
+                    input={"image_path": image_path},
+                ) as img_span:
+                    await telegram.send_image(image_path)
+                    img_span.update(output={"sent": True})
 
                 with trace_span(
                     "send-telegram-report",
