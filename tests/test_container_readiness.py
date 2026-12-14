@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import main as bot_main  # noqa: E402
 from config import Settings, close_model_registry  # noqa: E402
+import observability  # noqa: E402
 
 
 class TestContainerReadiness(unittest.TestCase):
@@ -19,6 +20,7 @@ class TestContainerReadiness(unittest.TestCase):
 
     def tearDown(self):
         close_model_registry()
+        observability.reset_tracing_for_tests()
 
     def test_update_requirements_skipped_when_disabled(self):
         with patch.dict(os.environ, {"DISABLE_AUTO_UPDATE": "true"}), patch.object(
@@ -97,6 +99,20 @@ class TestContainerReadiness(unittest.TestCase):
             self.assertEqual(len(rows), 3)
             self.assertFalse(rows[1][0].startswith("\ufeff"))
             self.assertFalse(rows[2][0].startswith("\ufeff"))
+
+    def test_langfuse_tracing_is_safe_noop_without_credentials(self):
+        observability.reset_tracing_for_tests()
+        with patch.dict(
+            os.environ,
+            {"LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": ""},
+        ):
+            self.assertFalse(observability.init_tracing())
+            self.assertFalse(observability.is_tracing_enabled())
+            with observability.trace_span(
+                "test-span", input={"k": "v"}, tags=["feature:test"]
+            ) as span:
+                span.update(output={"ok": True})
+            observability.flush_tracing()
 
 
 if __name__ == "__main__":

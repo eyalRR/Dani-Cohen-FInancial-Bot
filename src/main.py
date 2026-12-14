@@ -9,6 +9,7 @@ import sys
 import subprocess
 import random
 from config import Settings
+from observability import init_tracing, flush_tracing, trace_span
 from market_analysis import MarketAnalysis
 from chart_analyzer import ChartAnalyzer
 from macro_analyzer import MacroAnalyzer
@@ -61,6 +62,8 @@ def check_environment(require_env: bool = True) -> int:
         "REPLICATE_API_TOKEN",
         "INSTAGRAM_USERNAME",
         "INSTAGRAM_PASSWORD",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
     ]
 
     missing_required = [name for name in required_vars if not getattr(Settings, name, None)]
@@ -114,71 +117,146 @@ def save_analysis_to_csv(analysis, name):
 async def run_macro_analysis(macro_analyzer, telegram):
     """Run monthly macro-economic analysis."""
     logger.info("Running monthly macro-economic analysis...")
-    macro_response = await macro_analyzer.get_macro_analysis(
-        dani_financial_description,
-        dani_perplexity_prompt
-    )
-    if macro_response:
+    with trace_span(
+        "generate-macro-report",
+        input={"schedule": "monthly", "day": datetime.now().day},
+        metadata={"schedule": "monthly"},
+        tags=["feature:macro-analysis"],
+    ) as root_span:
+        macro_response = await macro_analyzer.get_macro_analysis(
+            dani_financial_description,
+            dani_perplexity_prompt
+        )
+        if not macro_response:
+            root_span.update(output={"status": "failed", "stage": "macro_analysis"})
+            return
+
         formatted_report = macro_analyzer.fix_hebrew_text(
             macro_response,
             dani_financial_description
         )
-        if formatted_report:
+        if not formatted_report:
+            root_span.update(output={"status": "failed", "stage": "format_hebrew"})
+            return
+
+        with trace_span(
+            "send-telegram-message",
+            as_type="tool",
+            input={"chars": len(formatted_report)},
+        ) as tg_span:
             await telegram.send_text(formatted_report)
-            logger.info("Monthly macro analysis completed and sent")
+            tg_span.update(output={"sent": True})
+
+        root_span.update(
+            output={"status": "ok", "report_preview": formatted_report[:300]}
+        )
+        logger.info("Monthly macro analysis completed and sent")
 
 async def run_technical_analysis(market, chart_analyzer, telegram):
     """Run technical analysis for all indices."""
     logger.info("Running technical analysis...")
     for symbol, name in Settings.INDICES.items():
-        # Fetch and analyze data
-        data = market.fetch_data(symbol)
-        if data is None:
-            logger.error(f"Failed to fetch data for {name}")
-            continue
+        with trace_span(
+            "analyze-index-technical",
+            input={"symbol": symbol, "index_name": name},
+            metadata={"symbol": symbol, "index_name": name, "schedule": "weekly"},
+            tags=["feature:technical-analysis"],
+        ) as root_span:
+            with trace_span(
+                "fetch-market-data",
+                as_type="tool",
+                input={"symbol": symbol, "index_name": name},
+            ) as fetch_span:
+                data = market.fetch_data(symbol)
+                if data is None:
+                    fetch_span.update(output={"status": "failed"})
+                    root_span.update(output={"status": "failed", "stage": "fetch_data"})
+                    logger.error(f"Failed to fetch data for {name}")
+                    continue
+                last_price = float(data['Close'].iloc[-1])
+                fetch_span.update(
+                    output={"rows": len(data), "last_price": round(last_price, 2)}
+                )
 
-        # Identify channels
-        long_term_channel, intermediate_channels = market.identify_channels(data)
-        
-        # Report channel detection status
-        if long_term_channel is None and not intermediate_channels:
-            print("No significant trends detected")
-        else:
-            if long_term_channel:
-                print("Long-term channel detected")
-            print(f"Number of intermediate channels detected: {len(intermediate_channels)}")
+            with trace_span(
+                "render-technical-chart",
+                as_type="tool",
+                input={"index_name": name, "rows": len(data)},
+            ) as chart_span:
+                long_term_channel, intermediate_channels = market.identify_channels(data)
 
-        # Create chart
-        if not market.plot_with_channels(data, name, long_term_channel, intermediate_channels):
-            logger.error(f"Failed to create chart for {name}")
-            continue
+                if long_term_channel is None and not intermediate_channels:
+                    print("No significant trends detected")
+                else:
+                    if long_term_channel:
+                        print("Long-term channel detected")
+                    print(f"Number of intermediate channels detected: {len(intermediate_channels)}")
 
-        # Send chart and analysis
-        image_path = f"{name}_analysis.png"
-        await telegram.send_image(image_path)
-        
-        last_price = data['Close'].iloc[-1]
-        prompt = dani_financial_balanced_prompt + f"\nAdded Knowledge:\nLast Price: {last_price:.2f}"
-        
-        print(f"\n--- Technical Analysis for {name} ---")
-        
-        # We use the balanced prompt for structured output
-        analysis_structured = chart_analyzer.analyze_chart_structured(
-            image_path,
-            dani_financial_description,
-            prompt
-        )
-        
-        if analysis_structured:
-            print(f"\n[Analysis Result]:\n{analysis_structured}")
-            
-            # Save analysis results to CSV
-            save_analysis_to_csv(analysis_structured, name)
+                if not market.plot_with_channels(data, name, long_term_channel, intermediate_channels):
+                    chart_span.update(output={"status": "failed"})
+                    root_span.update(output={"status": "failed", "stage": "plot_chart"})
+                    logger.error(f"Failed to create chart for {name}")
+                    continue
 
-            await telegram.send_text(analysis_structured.analysis_summary)
-            logger.info(f"Analysis for {name} completed and sent to Telegram")
-        else:
-            logger.error(f"Analysis for {name} failed")
+                image_path = f"{name}_analysis.png"
+                chart_span.update(
+                    output={
+                        "image_path": image_path,
+                        "has_long_term_channel": long_term_channel is not None,
+                        "intermediate_channels": len(intermediate_channels),
+                    }
+                )
+
+            with trace_span(
+                "send-telegram-chart",
+                as_type="tool",
+                input={"image_path": image_path},
+            ) as img_span:
+                await telegram.send_image(image_path)
+                img_span.update(output={"sent": True})
+
+            prompt = dani_financial_balanced_prompt + f"\nAdded Knowledge:\nLast Price: {last_price:.2f}"
+            print(f"\n--- Technical Analysis for {name} ---")
+
+            analysis_structured = chart_analyzer.analyze_chart_structured(
+                image_path,
+                dani_financial_description,
+                prompt
+            )
+
+            if analysis_structured:
+                print(f"\n[Analysis Result]:\n{analysis_structured}")
+
+                with trace_span(
+                    "save-analysis-csv",
+                    as_type="tool",
+                    input={"index_name": name},
+                ) as csv_span:
+                    save_analysis_to_csv(analysis_structured, name)
+                    csv_span.update(output={"saved": True})
+
+                with trace_span(
+                    "send-telegram-report",
+                    as_type="tool",
+                    input={"chars": len(analysis_structured.analysis_summary)},
+                ) as tg_span:
+                    await telegram.send_text(analysis_structured.analysis_summary)
+                    tg_span.update(output={"sent": True})
+
+                root_span.update(
+                    output={
+                        "status": "ok",
+                        "future_name": analysis_structured.future_name,
+                        "trade_direction": analysis_structured.trade_direction,
+                        "entry_price": analysis_structured.entry_price,
+                        "target_price": analysis_structured.target_price,
+                        "stop_loss": analysis_structured.stop_loss,
+                    }
+                )
+                logger.info(f"Analysis for {name} completed and sent to Telegram")
+            else:
+                root_span.update(output={"status": "failed", "stage": "chart_analysis"})
+                logger.error(f"Analysis for {name} failed")
 
 async def run_motivation_post(instagram):
     """Generate and post motivational content."""
@@ -192,6 +270,8 @@ async def run_motivation_post(instagram):
 
 async def main():
     print("Starting main script...")
+    # Enable Langfuse + OpenTelemetry tracing before instantiating Anthropic clients
+    init_tracing()
     # Initialize services
     market = MarketAnalysis()
     chart_analyzer = ChartAnalyzer()
@@ -247,3 +327,5 @@ if __name__ == "__main__":
     except Exception as e:
         logger.error(f"Main execution failed: {e}")
         raise
+    finally:
+        flush_tracing()

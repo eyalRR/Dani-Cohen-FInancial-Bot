@@ -66,6 +66,11 @@ class Settings:
     MODELS_URL = os.getenv('MODELS_URL', DEFAULT_MODELS_URL)
     MODELS_CACHE = os.getenv('MODELS_CACHE', DEFAULT_MODELS_CACHE)
 
+    # Optional Langfuse Observability Configuration
+    LANGFUSE_PUBLIC_KEY = os.getenv('LANGFUSE_PUBLIC_KEY')
+    LANGFUSE_SECRET_KEY = os.getenv('LANGFUSE_SECRET_KEY')
+    LANGFUSE_BASE_URL = os.getenv('LANGFUSE_BASE_URL', 'https://cloud.langfuse.com')
+
     @classmethod
     def get_anthropic_model(cls, tier: str) -> str:
         """Resolve an Anthropic model ID per request via the shared registry.

@@ -12,3 +12,5 @@ mplfinance
 python-telegram-bot
 instabot
 python-dateutil>=2.8.2
+langfuse
+opentelemetry-instrumentation-anthropic
