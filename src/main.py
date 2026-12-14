@@ -16,12 +16,19 @@ from telegram_bot import TelegramBot
 from instagram_service import InstagramService
 from characters_and_prompts import *
 
-# Set up logging
+# Set up logging (write UTF-8 to run_history.log and keep console/Docker logs)
+os.makedirs(Settings.OUTPUT_DIR, exist_ok=True)
 logging.basicConfig(
-    filename=os.path.join(Settings.OUTPUT_DIR, 'run_history.log'),
-    filemode='a',   #File mode: 'a' for append (default), 'w' for overwrite
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(
+            os.path.join(Settings.OUTPUT_DIR, 'run_history.log'),
+            mode='a',
+            encoding='utf-8',
+        ),
+        logging.StreamHandler(),
+    ],
 )
 logger = logging.getLogger(__name__)
 
@@ -75,15 +82,17 @@ def check_environment(require_env: bool = True) -> int:
 
 def save_analysis_to_csv(analysis, name):
     """Save structured analysis results to a CSV file."""
+    os.makedirs(Settings.OUTPUT_DIR, exist_ok=True)
     csv_file = os.path.join(Settings.OUTPUT_DIR, "analysis_history.csv")
-    file_exists = os.path.isfile(csv_file)
-    
+    is_new_or_empty = not os.path.isfile(csv_file) or os.path.getsize(csv_file) == 0
+
     try:
-        # utf-8-sig encoding insure excel can read hebrew csv instead of showing gibrish 
-        with open(csv_file, mode='a', newline='', encoding='utf-8-sig') as f:
+        # Write UTF-8 BOM only when creating a new/empty file so Excel reads Hebrew
+        # without injecting a BOM prefix into subsequent appended rows.
+        encoding = 'utf-8-sig' if is_new_or_empty else 'utf-8'
+        with open(csv_file, mode='a', newline='', encoding=encoding) as f:
             writer = csv.writer(f)
-            # Write header if file is new
-            if not file_exists:
+            if is_new_or_empty:
                 writer.writerow([
                     "Date", "Future Name", "Entry Price", "Target Price", 
                     "Stop Loss", "Trade Direction", "Analysis Summary"
