@@ -1,18 +1,24 @@
 """Offline unit tests for container readiness helpers in src/main.py."""
 
+import csv
 import os
 import sys
+import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import main as bot_main  # noqa: E402
-from config import Settings  # noqa: E402
+from config import Settings, close_model_registry  # noqa: E402
 
 
 class TestContainerReadiness(unittest.TestCase):
-    """Verify runtime guards and CLI environment checks."""
+    """Verify runtime guards, CLI environment checks, and model registry resolution."""
+
+    def tearDown(self):
+        close_model_registry()
 
     def test_update_requirements_skipped_when_disabled(self):
         with patch.dict(os.environ, {"DISABLE_AUTO_UPDATE": "true"}), patch.object(
@@ -33,6 +39,64 @@ class TestContainerReadiness(unittest.TestCase):
             Settings, "CHANNEL_ID_PRIVATE", "-100"
         ), patch.object(Settings, "ANTHROPIC_API_KEY", "sk"):
             self.assertEqual(bot_main.check_environment(require_env=True), 0)
+
+    def test_model_registry_resolves_bundled_anthropic_tiers_offline(self):
+        close_model_registry()
+        with patch.dict(
+            os.environ,
+            {
+                "MODELS_URL": "",
+                "MODELS_CACHE": "",
+                "ANTHROPIC_SONNET_MODEL": "",
+                "ANTHROPIC_HAIKU_MODEL": "",
+            },
+        ):
+            balanced = Settings.get_anthropic_model("balanced")
+            fast = Settings.get_anthropic_model("fast")
+            self.assertTrue(balanced.startswith("claude-"))
+            self.assertTrue(fast.startswith("claude-"))
+            self.assertNotEqual(balanced, fast)
+
+    def test_model_registry_respects_env_overrides(self):
+        with patch.dict(
+            os.environ,
+            {
+                "ANTHROPIC_SONNET_MODEL": "claude-custom-sonnet",
+                "ANTHROPIC_HAIKU_MODEL": "claude-custom-haiku",
+            },
+        ):
+            self.assertEqual(
+                Settings.get_anthropic_model("balanced"), "claude-custom-sonnet"
+            )
+            self.assertEqual(
+                Settings.get_anthropic_model("fast"), "claude-custom-haiku"
+            )
+
+    def test_save_analysis_to_csv_writes_bom_only_once(self):
+        sample = SimpleNamespace(
+            future_name="S&P 500",
+            entry_price="5000",
+            target_price="5100",
+            stop_loss="4950",
+            trade_direction="long",
+            analysis_summary="ניתוח לדוגמה\nשורה שנייה",
+        )
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(
+            Settings, "OUTPUT_DIR", tmpdir
+        ):
+            bot_main.save_analysis_to_csv(sample, "S&P 500")
+            bot_main.save_analysis_to_csv(sample, "S&P 500")
+
+            csv_path = os.path.join(tmpdir, "analysis_history.csv")
+            raw = open(csv_path, "rb").read()
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+            self.assertEqual(raw.count(b"\xef\xbb\xbf"), 1)
+
+            with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
+                rows = list(csv.reader(f))
+            self.assertEqual(len(rows), 3)
+            self.assertFalse(rows[1][0].startswith("\ufeff"))
+            self.assertFalse(rows[2][0].startswith("\ufeff"))
 
 
 if __name__ == "__main__":

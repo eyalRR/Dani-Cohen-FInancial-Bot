@@ -60,7 +60,8 @@ Thumbs.db
 *.log
 logs/
 
-# Temporary files
+# Cache & temporary files
+.cache/
 *.tmp
 *.temp
 temp/
@@ -69,3 +70,11 @@ temp/
 
 # Documentation and plans
 plans/
+
+# script output
+run_history.log
+analysis_history.csv
+
+# docker bind-mounted output volume (keep the folder, ignore its contents)
+/output/*
+!/output/.gitkeep

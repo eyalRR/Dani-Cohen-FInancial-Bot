@@ -33,8 +33,8 @@ class ChartAnalyzer:
                 return None
                 
             message = self.anthropic.messages.create(
-                model=Settings.ANTHROPIC_SONNET_MODEL,
-                max_tokens=1000,
+                model=Settings.get_anthropic_model("balanced"),
+                max_tokens=2048,
                 system=character_description,
                 messages=[
                     {
@@ -69,8 +69,8 @@ class ChartAnalyzer:
                 return None
 
             response = self.anthropic.messages.parse(
-                model=Settings.ANTHROPIC_SONNET_MODEL,
-                max_tokens=1024,
+                model=Settings.get_anthropic_model("balanced"),
+                max_tokens=2048,
                 system=character_description,
                 messages=[
                     {

@@ -4,6 +4,7 @@
 .vscode
 .idea
 .pytest_cache
+.cache
 __pycache__
 *.py[cod]
 *$py.class
