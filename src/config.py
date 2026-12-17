@@ -1,5 +1,6 @@
 # config.py
 import atexit
+import logging
 import os
 from pathlib import Path
 import sys
@@ -7,6 +8,8 @@ from threading import Lock
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -81,8 +84,13 @@ class Settings:
         if override_var:
             override = os.getenv(override_var, "").strip()
             if override:
+                logger.info("AI model anthropic/%s: %s (from %s)", tier, override, override_var)
                 return override
-        return get_model_registry().model("anthropic", tier)
+        registry = get_model_registry()
+        model = registry.model("anthropic", tier)
+        logger.info("AI model anthropic/%s: %s (registry %s)", tier, model,
+                    registry.version or "unversioned")
+        return model
 
     # Where run_history.log and analysis_history.csv are written.
     # Defaults to src/ for local runs; in Docker this is mounted to a persistent volume.
