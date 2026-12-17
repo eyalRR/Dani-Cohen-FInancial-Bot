@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Monthly PR when ai_models (the shared model registry) has newer commits
+  # on its main branch, so the bundled copy of models.json doesn't go stale.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: monthly
