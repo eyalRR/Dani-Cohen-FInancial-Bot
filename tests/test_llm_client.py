@@ -194,7 +194,24 @@ class TestLLMClient(unittest.TestCase):
         self.assertIs(returned, raw_msg)
         call_kwargs = mock_client.messages.create.call_args.kwargs
         self.assertEqual(call_kwargs["max_tokens"], llm_client.DEFAULT_WEB_SEARCH_MAX_TOKENS)
+        self.assertEqual(call_kwargs["tools"][0]["type"], "web_search_20260209")
         self.assertEqual(call_kwargs["tools"][0]["max_uses"], 5)
+
+    def test_date_filter_ignores_web_search_tool_result_error(self):
+        import date_filter
+
+        raw_msg = _fake_message(
+            [
+                SimpleNamespace(
+                    type="web_search_tool_result",
+                    content=SimpleNamespace(type="web_search_tool_result_error", error_code="max_uses_exceeded"),
+                )
+            ]
+        )
+        valid_urls, stats, all_results = date_filter.filter_search_results(raw_msg)
+        self.assertEqual(valid_urls, set())
+        self.assertEqual(stats["total"], 0)
+        self.assertEqual(all_results, [])
 
 
 if __name__ == "__main__":

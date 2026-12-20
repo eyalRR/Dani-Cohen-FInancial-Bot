@@ -69,6 +69,10 @@ def filter_search_results(response) -> tuple[set, dict, list]:
     
     for block in response.content:
         if block.type == "web_search_tool_result":
+            # Guard against web_search_tool_result_error objects where content is not a list.
+            if not isinstance(getattr(block, "content", None), list):
+                logger.warning("Skipping non-list web_search_tool_result content: %s", getattr(block, "content", None))
+                continue
             for result in block.content:
                 if result.type == "web_search_result":
                     stats["total"] += 1
