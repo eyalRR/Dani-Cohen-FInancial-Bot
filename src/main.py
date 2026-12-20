@@ -31,6 +31,8 @@ logging.basicConfig(
         logging.StreamHandler(),
     ],
 )
+# Prevent httpx from logging full Telegram bot API URLs (which contain the token).
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 def update_requirements():

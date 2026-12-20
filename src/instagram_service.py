@@ -1,9 +1,9 @@
 # instagram_service.py
 import replicate
-from anthropic import Anthropic
 import logging
 from PIL import Image, ImageDraw, ImageFont
 from config import Settings
+from llm_client import THINKING_DISABLED, generate_text
 import requests
 from io import BytesIO
 import time
@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 class InstagramService:
     def __init__(self):
         # Initialize clients
-        self.anthropic = Anthropic(api_key=Settings.ANTHROPIC_API_KEY)
         self.replicate_client = replicate.Client(api_token=Settings.REPLICATE_API_TOKEN)
         self.instagram_bot = Bot()
         
@@ -98,21 +97,18 @@ class InstagramService:
         """Generate motivational text using Claude."""
         try:
             theme_context = f" about {theme}" if theme else ""
-            message = self.anthropic.messages.create(
-                model=Settings.get_anthropic_model("fast"),
-                max_tokens=300,
+            return generate_text(
+                tier="fast",
                 system=instagram_system_prompt,
                 messages=[{
                     "role": "user",
                     "content": f"Create a short, powerful motivational quote{theme_context} for Instagram. "
                               "Make it original, memorable, and under 100 characters."
-                }]
+                }],
+                max_tokens=1024,
+                thinking=THINKING_DISABLED,
+                context="instagram_quote",
             )
-            
-            for content in message.content:
-                if content.type == 'text':
-                    return content.text.strip()
-            return None
 
         except Exception as e:
             logger.error(f"Error generating text: {e}")
