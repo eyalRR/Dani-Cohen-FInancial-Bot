@@ -5,7 +5,6 @@ import asyncio
 import logging
 from datetime import datetime
 import os
-import re
 import sys
 import subprocess
 import random
@@ -116,41 +115,6 @@ def save_analysis_to_csv(analysis, name):
         logger.info(f"Analysis for {name} saved to {csv_file}")
     except Exception as e:
         logger.error(f"Failed to save analysis to CSV for {name}: {e}")
-
-def _parse_price(value: str) -> float | None:
-    """Extract a numeric price from a formatted string like '27,826.76'."""
-    cleaned = re.sub(r"[^0-9.\-]", "", str(value or ""))
-    if not cleaned:
-        return None
-    try:
-        return float(cleaned)
-    except ValueError:
-        return None
-
-
-def format_technical_telegram_message(analysis) -> str:
-    """Compose the Telegram technical post from analysis_summary + structured trade levels."""
-    direction_he = "לונג" if str(analysis.trade_direction).lower() == "long" else "שורט"
-    lines = [
-        analysis.analysis_summary.strip(),
-        "",
-        "השורה התחתונה:",
-        f"כיוון מועדף: {direction_he}",
-        f"כניסה: {analysis.entry_price}",
-        f"יעד: {analysis.target_price}",
-        f"סטופ (הגנה): {analysis.stop_loss}",
-    ]
-    entry = _parse_price(analysis.entry_price)
-    target = _parse_price(analysis.target_price)
-    stop = _parse_price(analysis.stop_loss)
-    if entry is not None and target is not None and stop is not None:
-        risk = abs(entry - stop)
-        reward = abs(target - entry)
-        if risk > 0 and reward > 0:
-            lines.append(f"יחס סיכון/סיכוי: 1:{reward / risk:.1f}")
-    lines.extend(["", "— דני כהן"])
-    return "\n".join(lines)
-
 
 async def run_macro_analysis(macro_analyzer, telegram):
     """Run monthly macro-economic analysis."""
@@ -267,13 +231,12 @@ async def run_technical_analysis(market, chart_analyzer, telegram):
                     await telegram.send_image(image_path)
                     img_span.update(output={"sent": True})
 
-                telegram_report = format_technical_telegram_message(analysis_structured)
                 with trace_span(
                     "send-telegram-report",
                     as_type="tool",
-                    input={"chars": len(telegram_report)},
+                    input={"chars": len(analysis_structured.analysis_summary)},
                 ) as tg_span:
-                    await telegram.send_text(telegram_report)
+                    await telegram.send_text(analysis_structured.analysis_summary)
                     tg_span.update(output={"sent": True})
 
                 root_span.update(

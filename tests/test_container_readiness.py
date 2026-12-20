@@ -114,38 +114,6 @@ class TestContainerReadiness(unittest.TestCase):
                 span.update(output={"ok": True})
             observability.flush_tracing()
 
-    def test_format_technical_telegram_message_composes_levels_and_rr(self):
-        sample = SimpleNamespace(
-            future_name="NASDAQ-100",
-            entry_price="27,826.76",
-            target_price="29,400",
-            stop_loss="26,650",
-            trade_direction="long",
-            analysis_summary="פריצה נקייה מעל קו התעלה בנפח גבוה.",
-        )
-        text = bot_main.format_technical_telegram_message(sample)
-        self.assertIn("פריצה נקייה מעל קו התעלה בנפח גבוה.", text)
-        self.assertIn("כיוון מועדף: לונג", text)
-        self.assertIn("כניסה: 27,826.76", text)
-        self.assertIn("יעד: 29,400", text)
-        self.assertIn("סטופ (הגנה): 26,650", text)
-        self.assertIn("יחס סיכון/סיכוי: 1:1.3", text)
-        self.assertTrue(text.endswith("— דני כהן"))
-
-    def test_format_technical_telegram_message_short_and_non_numeric_price(self):
-        sample = SimpleNamespace(
-            future_name="S&P 500",
-            entry_price="market",
-            target_price="5,800",
-            stop_loss="6,100",
-            trade_direction="short",
-            analysis_summary="שבירה מתחת לתמיכה.",
-        )
-        text = bot_main.format_technical_telegram_message(sample)
-        self.assertIn("כיוון מועדף: שורט", text)
-        self.assertNotIn("יחס סיכון/סיכוי", text)
-        self.assertTrue(text.endswith("— דני כהן"))
-
 
 if __name__ == "__main__":
     unittest.main()
