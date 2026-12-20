@@ -194,6 +194,7 @@ class TestLLMClient(unittest.TestCase):
         self.assertIs(returned, raw_msg)
         call_kwargs = mock_client.messages.create.call_args.kwargs
         self.assertEqual(call_kwargs["max_tokens"], llm_client.DEFAULT_WEB_SEARCH_MAX_TOKENS)
+        self.assertEqual(call_kwargs["tools"][0]["type"], "web_search_20260209")
         self.assertEqual(call_kwargs["tools"][0]["max_uses"], 5)
 
 

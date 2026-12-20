@@ -30,6 +30,7 @@ THINKING_DISABLED: dict[str, Any] = {"type": "disabled"}
 DEFAULT_TEXT_MAX_TOKENS = 4096
 DEFAULT_STRUCTURED_MAX_TOKENS = 8192
 DEFAULT_WEB_SEARCH_MAX_TOKENS = 8192
+WEB_SEARCH_TOOL_TYPE = "web_search_20260209"
 
 _BLOCKING_STOP_REASONS = {"max_tokens", "refusal"}
 
@@ -279,7 +280,7 @@ def generate_with_web_search(
         thinking=thinking,
         tools=[
             {
-                "type": "web_search_20250305",
+                "type": WEB_SEARCH_TOOL_TYPE,
                 "name": "web_search",
                 "max_uses": max_uses,
             }
