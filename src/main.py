@@ -127,19 +127,13 @@ async def run_macro_analysis(macro_analyzer, telegram):
     ) as root_span:
         macro_response = await macro_analyzer.get_macro_analysis(
             dani_financial_description,
-            dani_perplexity_prompt
+            dani_perplexity_prompt_v2
         )
         if not macro_response:
             root_span.update(output={"status": "failed", "stage": "macro_analysis"})
             return
 
-        formatted_report = macro_analyzer.fix_hebrew_text(
-            macro_response,
-            dani_financial_description
-        )
-        if not formatted_report:
-            root_span.update(output={"status": "failed", "stage": "format_hebrew"})
-            return
+        formatted_report = macro_response.strip()
 
         with trace_span(
             "send-telegram-message",
@@ -209,7 +203,7 @@ async def run_technical_analysis(market, chart_analyzer, telegram):
                     }
                 )
 
-            prompt = dani_financial_balanced_prompt + f"\nAdded Knowledge:\nLast Price: {last_price:.2f}"
+            prompt = dani_financial_balanced_prompt_v2 + f"\nAdded Knowledge:\nLast Price: {last_price:.2f}"
             print(f"\n--- Technical Analysis for {name} ---")
 
             analysis_structured = chart_analyzer.analyze_chart_structured(
