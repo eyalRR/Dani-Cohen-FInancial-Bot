@@ -50,7 +50,7 @@ jobs:
         run: python src/main.py --check-imports
 
       - name: Run offline unit tests
-        run: pytest tests/test_container_readiness.py -v
+        run: pytest tests/test_container_readiness.py tests/test_llm_client.py -v
 
   docker-build:
     name: Docker Build & Smoke Test

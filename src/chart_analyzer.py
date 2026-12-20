@@ -1,13 +1,16 @@
 # chart_analyzer.py
-from anthropic import Anthropic
-from config import Settings
-from observability import trace_span
 import base64
-import logging
-from PIL import Image
 import io
+import logging
 from typing import Literal
+from PIL import Image
 from pydantic import BaseModel
+from llm_client import (
+    DEFAULT_STRUCTURED_MAX_TOKENS,
+    generate_structured,
+    generate_text,
+)
+from observability import trace_span
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +27,7 @@ class ChartAnalysis(BaseModel):
 
 class ChartAnalyzer:
     def __init__(self):
-        self.anthropic = Anthropic(api_key=Settings.ANTHROPIC_API_KEY)
+        pass
 
     def analyze_chart(self, image_path, character_description, prompt):
         """Analyze chart using Claude Vision."""
@@ -32,10 +35,9 @@ class ChartAnalyzer:
             base64_image = self._encode_image(image_path)
             if not base64_image:
                 return None
-                
-            message = self.anthropic.messages.create(
-                model=Settings.get_anthropic_model("balanced"),
-                max_tokens=2048,
+
+            return generate_text(
+                tier="balanced",
                 system=character_description,
                 messages=[
                     {
@@ -55,20 +57,21 @@ class ChartAnalyzer:
                             }
                         ]
                     }
-                ]
+                ],
+                max_tokens=DEFAULT_STRUCTURED_MAX_TOKENS,
+                thinking=None,
+                context="analyze_chart",
             )
-            return self._format_response(message)
         except Exception as e:
             logger.error(f"Error in chart analysis: {e}")
             return None
 
     def analyze_chart_structured(self, image_path, character_description, prompt) -> ChartAnalysis | None:
         """Analyze chart and return a structured ChartAnalysis object using Pydantic output parsing."""
-        model = Settings.get_anthropic_model("balanced")
         with trace_span(
             "analyze-chart-structured",
             input={"image_path": image_path},
-            metadata={"provider": "anthropic", "tier": "balanced", "model": model},
+            metadata={"provider": "anthropic", "tier": "balanced"},
         ) as span:
             try:
                 base64_image = self._encode_image(image_path)
@@ -76,9 +79,8 @@ class ChartAnalyzer:
                     span.update(output={"error": "encode_image_failed"})
                     return None
 
-                response = self.anthropic.messages.parse(
-                    model=model,
-                    max_tokens=2048,
+                parsed = generate_structured(
+                    tier="balanced",
                     system=character_description,
                     messages=[
                         {
@@ -100,10 +102,12 @@ class ChartAnalyzer:
                         }
                     ],
                     output_format=ChartAnalysis,
+                    max_tokens=DEFAULT_STRUCTURED_MAX_TOKENS,
+                    thinking=None,
+                    context="analyze_chart_structured",
+                    span=span,
                 )
-                parsed = response.parsed_output
-                if parsed is not None:
-                    span.update(output=parsed.model_dump())
+                span.update(output=parsed.model_dump())
                 return parsed
             except Exception as e:
                 span.update(output={"error": str(e)})
@@ -126,16 +130,4 @@ class ChartAnalyzer:
             return img_str
         except Exception as e:
             logger.error(f"Error encoding image: {e}")
-            return None
-
-    def _format_response(self, result):
-        """Format Claude's response."""
-        try:
-            if result and result.content:
-                for content in result.content:
-                    if content.type == 'text':
-                        return content.text
-            return None
-        except Exception as e:
-            logger.error(f"Error formatting response: {e}")
             return None

@@ -1,31 +1,39 @@
 # macro_analyzer.py
-from anthropic import Anthropic
-from config import Settings
-from observability import trace_span
 import logging
 from date_filter import filter_search_results, log_filtering_report, extract_filtered_text
+from llm_client import (
+    DEFAULT_TEXT_MAX_TOKENS,
+    DEFAULT_WEB_SEARCH_MAX_TOKENS,
+    THINKING_DISABLED,
+    generate_text,
+    generate_with_web_search,
+)
+from observability import trace_span
 
 logger = logging.getLogger(__name__)
 
+
 class MacroAnalyzer:
     def __init__(self):
-        self.anthropic = Anthropic(api_key=Settings.ANTHROPIC_API_KEY)
+        pass
 
     async def get_macro_analysis(self, system_prompt, user_prompt):
         """Get macro economic analysis using Claude web search with date filtering."""
-        model = Settings.get_anthropic_model("balanced")
         with trace_span(
             "fetch-macro-analysis",
             input={"prompt_preview": user_prompt[:300]},
-            metadata={"provider": "anthropic", "tier": "balanced", "model": model},
+            metadata={"provider": "anthropic", "tier": "balanced"},
         ) as span:
             try:
-                response = self.anthropic.messages.create(
-                    model=model,
-                    max_tokens=4096,
+                response = generate_with_web_search(
+                    tier="balanced",
                     system=system_prompt,
-                    messages=[{"role": "user", "content": user_prompt}],
-                    tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}]
+                    user_prompt=user_prompt,
+                    max_tokens=DEFAULT_WEB_SEARCH_MAX_TOKENS,
+                    max_uses=5,
+                    thinking=None,
+                    context="fetch_macro_analysis",
+                    span=span,
                 )
 
                 # Filter search results by date (keep only results from last month)
@@ -54,22 +62,22 @@ class MacroAnalyzer:
                 return None
 
     def fix_hebrew_text(self, text: str, character_description: str) -> str:
-        """Fix Hebrew text formatting using Claude."""
-        model = Settings.get_anthropic_model("fast")
+        """Fix Hebrew text formatting using Claude (thinking disabled for formatting)."""
         with trace_span(
             "format-hebrew-report",
             input={"chars": len(text)},
-            metadata={"provider": "anthropic", "tier": "fast", "model": model},
+            metadata={"provider": "anthropic", "tier": "fast"},
         ) as span:
             try:
-                message = self.anthropic.messages.create(
-                    model=model,
-                    max_tokens=4096,
+                formatted = generate_text(
+                    tier="fast",
                     system=character_description,
-                    messages=[{"role": "user", "content": self._create_hebrew_prompt(text)}]
+                    messages=[{"role": "user", "content": self._create_hebrew_prompt(text)}],
+                    max_tokens=DEFAULT_TEXT_MAX_TOKENS,
+                    thinking=THINKING_DISABLED,
+                    context="fix_hebrew_text",
+                    span=span,
                 )
-
-                formatted = message.content[0].text.strip()
                 span.update(output={"chars": len(formatted)})
                 logger.info("Successfully formatted Hebrew text")
                 return formatted
